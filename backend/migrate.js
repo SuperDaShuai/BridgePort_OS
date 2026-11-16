@@ -1367,6 +1367,27 @@ const migrations = [
       const sql = fs.readFileSync(sqlPath, 'utf8');
       await runSQL(conn, sql);
     }
+  },
+
+  // 059 外销订单新增 internal_remark 内部备注：多行文本，不入 PI 模板，仅列表展示
+  {
+    id: 59,
+    name: 'orders_internal_remark',
+    desc: 'orders 表新增 internal_remark TEXT 列，供内部备注使用，不对外展示在 PI 中',
+    async check(conn) {
+      const [rows] = await conn.query(
+        `SELECT COLUMN_NAME FROM information_schema.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders' AND COLUMN_NAME = 'internal_remark'`
+      );
+      return rows.length > 0;
+    },
+    async up(conn) {
+      const fs = require('fs');
+      const path = require('path');
+      const sqlPath = path.join(__dirname, 'migrations', '059_orders_internal_remark.sql');
+      const sql = fs.readFileSync(sqlPath, 'utf8');
+      await runSQL(conn, sql);
+    }
   }
 ];
 

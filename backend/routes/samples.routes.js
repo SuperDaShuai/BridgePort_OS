@@ -18,6 +18,12 @@ function parsePo(val) {
   return val;
 }
 
+// 交货日期格式化：兼容文字说明与 DATE 字段的 ISO 串
+function fmtDateText(v) {
+  const s = String(v || '');
+  return /^\d{4}-\d{2}-\d{2}T/.test(s) ? s.slice(0, 10) : s;
+}
+
 // 样品单主表允许写入的字段
 const ALLOWED = [
   'sample_number', 'client_id', 'supplier_id', 'address', 'rfq_id',
@@ -376,19 +382,19 @@ router.put(
         if (oldHasDocs) {
           let oldPo = {};
           try { oldPo = typeof before.production_order === 'string' ? JSON.parse(before.production_order) : (before.production_order || {}); } catch {}
-          // item_extensions 不再无条件保留——订单产品变更时必须重新生成；
-          // 但用户之前编辑过的 remark / img_url 按 product_id 合并保留
-          const newExts = docs.production_order.item_extensions || [];
-          const oldExtMap = new Map((oldPo.item_extensions || []).map(e => [Number(e.product_id), e]));
-          newExts.forEach(ne => {
-            const oldE = oldExtMap.get(Number(ne.product_id));
-            if (oldE) {
-              if (oldE.remark !== undefined) ne.remark = oldE.remark;
-              if (oldE.img_url !== undefined) ne.img_url = oldE.img_url;
-            }
-          });
-          docs.production_order.item_extensions = newExts;
-          const preservePoKeys = ['product_config_data', 'product_config_types', 'plug_photos', 'remark_note', 'packaging_note', 'accessories_ids', 'po_number'];
+          // 产品明细以源单最新数据为准，但按产品保留任务单里填写的详细规范和备注。
+          // 仅保存覆盖字段（不写 model），前端和 Excel 会走“源单明细 + 覆盖字段”的回退逻辑。
+          const currentProductIds = new Set(
+            rawItems.map(it => Number(it.product_id)).filter(id => Number.isFinite(id) && id > 0)
+          );
+          docs.production_order.item_extensions = (Array.isArray(oldPo.item_extensions) ? oldPo.item_extensions : [])
+            .filter(ext => currentProductIds.has(Number(ext.product_id)))
+            .map(ext => ({
+              product_id: ext.product_id,
+              detail_spec: ext.detail_spec || '',
+              remark: ext.remark || ''
+            }));
+          const preservePoKeys = ['product_config_data', 'product_config_types', 'product_config_text', 'plug_photos', 'remark_note', 'packaging_note', 'accessories_ids', 'po_number', 'po_no', 'is_parent', 'supplier_id', 'supplier_name', 'plug_accessory_id', 'tech_req', 'mark_req', 'delivery_date'];
           for (const k of preservePoKeys) {
             if (oldPo[k] !== undefined && oldPo[k] !== null) docs.production_order[k] = oldPo[k];
           }
@@ -399,7 +405,9 @@ router.put(
               const oldSub = oldPo.sub_orders.find(s =>
                 (newSub.supplier_id != null && s.supplier_id === newSub.supplier_id)
               ) || oldPo.sub_orders[idx] || {};
+              // 保留子任务单上所有用户编辑字段（配置/图片/包装/备注/交货日期等）
               return {
+                ...oldSub,
                 supplier_id: newSub.supplier_id,
                 supplier_name: newSub.supplier_name,
                 product_ids: newSub.product_ids,
@@ -414,7 +422,7 @@ router.put(
             docs.production_order.sub_orders.forEach(newSub => {
               const oldSub = oldPo.sub_orders.find(s => s.supplier_id === newSub.supplier_id);
               if (oldSub) {
-                const subKeys = ['product_config_data', 'product_config_types', 'plug_photos', 'remark_note', 'packaging_note', 'accessories_ids', 'tech_req', 'mark_req'];
+                const subKeys = ['product_config_data', 'product_config_types', 'product_config_text', 'plug_photos', 'remark_note', 'packaging_note', 'accessories_ids', 'tech_req', 'mark_req', 'delivery_date'];
                 for (const k of subKeys) {
                   if (oldSub[k] !== undefined && oldSub[k] !== null) newSub[k] = oldSub[k];
                 }
@@ -564,7 +572,8 @@ function mergeSubFields(po, subOrder) {
     'product_config_types', 'product_config_data', 'product_config_text',
     'accessories_ids',
     'packaging_note',
-    'plug_photos', 'remark_note'
+    'plug_photos', 'remark_note',
+    'delivery_date'
   ];
   for (const k of perSubKeys) {
     if (subOrder[k] !== undefined && subOrder[k] !== null) {
@@ -708,7 +717,7 @@ router.get(
     ws.getCell('G3').value = src.po_number || subOrder?.po_number || subOrder?.sub_contract_no || po.po_number || po.po_no || (sample.sample_number ? sample.sample_number + 'PO' : '');
     ws.getCell('C4').value = (req.operator && (req.operator.display_name || req.operator.username)) || '';
     ws.getCell('E4').value = new Date().toISOString().slice(0, 10);
-    ws.getCell('G4').value = (sample.delivery_date || '').slice(0, 10);
+    ws.getCell('G4').value = fmtDateText(src.delivery_date || sample.delivery_date);
 
     // ===== 明细行准备 =====
     // item_extensions 是全量明细快照（含 model/qty/detail_spec/remark 等用户编辑字段），

@@ -61,6 +61,11 @@
       <el-table-column label="负责人" width="90" align="center">
         <template #default="{ row }">{{ row.owner_name || '—' }}</template>
       </el-table-column>
+      <el-table-column label="内部备注" min-width="200">
+        <template #default="{ row }">
+          <span class="internal-remark-cell">{{ row.internal_remark || '—' }}</span>
+        </template>
+      </el-table-column>
       <el-table-column label="操作" width="240" align="center" fixed="right">
         <template #default="{ row }">
           <el-button link type="success" @click="openPi(row)">📄 生成 PI</el-button>
@@ -133,9 +138,7 @@
           <el-form-item label="贸易条款">
             <el-select v-model="form.trade_terms" style="width: 100%">
               <el-option value="EXW" label="EXW" />
-              <el-option value="EXW NO VAT" label="EXW NO VAT" />
               <el-option value="FCA" label="FCA" />
-              <el-option value="FCA NO VAT" label="FCA NO VAT" />
               <el-option value="FAS" label="FAS" />
               <el-option value="FOB" label="FOB" />
               <el-option value="CFR" label="CFR" />
@@ -144,7 +147,7 @@
               <el-option value="DDP" label="DDP" />
             </el-select>
           </el-form-item>
-          <el-form-item label="起运港">
+          <el-form-item label="目的地">
             <el-input v-model="form.loading_port" placeholder="如: Ningbo, China" />
           </el-form-item>
           <el-form-item label="报关责任">
@@ -210,6 +213,11 @@
         <div class="form-grid-1">
           <el-form-item label="Shipping Mark 唛头">
             <el-input v-model="form.shipping_mark" type="textarea" :rows="3" placeholder="填写外箱唛头内容，支持多行" />
+          </el-form-item>
+        </div>
+        <div class="form-grid-1">
+          <el-form-item label="内部备注">
+            <el-input v-model="form.internal_remark" type="textarea" :rows="3" placeholder="内部使用的备注信息，不出现在 PI 模板上" />
           </el-form-item>
         </div>
         <div class="form-grid-3">
@@ -407,6 +415,7 @@ const blankForm = () => ({
   packing_desc: 'Standard Neutral Export Cartons',
   special_req: 'Standard requirements.',
   shipping_mark: '',
+  internal_remark: '',
   show_special_req: true, show_stamp: true, show_hs_code: false,
   total_amount: undefined, quotation_id: null, items: [], owner_name: ''
 })
@@ -717,6 +726,7 @@ async function onSave() {
     show_hs_code: form.value.show_hs_code ? 1 : 0,
     bank_account_id: form.value.pay_method === 'alipay' ? null : form.value.bank_account_id,
     alipay_qrcode: form.value.pay_method === 'alipay' ? form.value.alipay_qrcode : null,
+    loading_port: form.value.loading_port,
     items
   }
   saving.value = true
@@ -803,7 +813,7 @@ function buildPiHtml(order) {
   const piInfoBox = `
     <div style="border:1px solid #cbd5e1; padding:8px; border-radius:4px; line-height:1.6;">
       <strong>PI NO.:</strong> ${order.pi_number}<br>
-      <strong>TRADE TERMS:</strong> ${order.trade_terms || ''} ${order.loading_port || ''}<br>
+      <strong>TRADE TERMS:</strong> ${order.trade_terms || ''}${order.loading_port ? ' ' + order.loading_port : ''}<br>
       <strong>DESTINATION PORT:</strong> ${order.destination_port || ''}<br>
       <strong>PAYMENT TERMS:</strong> ${order.payment_terms || ''}<br>
       <strong>ESTIMATED DELIVERY:</strong> ${order.delivery_date || 'Within 30 days'}
@@ -1018,6 +1028,14 @@ onMounted(() => { loadList(); loadOptions() })
 
 <style scoped>
 .opt-sub { color: #909399; font-size: 12px; }
+.internal-remark-cell {
+  display: block;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.5;
+  font-size: 12px;
+  color: #475569;
+}
 .form-grid-1 { display: grid; grid-template-columns: 1fr; gap: 0 16px; }
 .form-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 16px; }
 .form-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 16px; }

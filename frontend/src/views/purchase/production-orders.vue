@@ -40,7 +40,7 @@
       <el-table-column label="交货期" width="130">
         <template #default="{ row }">
           <template v-if="!(row.is_parent && row.children?.length > 0)">
-            {{ row.delivery_date || '尽快' }}
+            {{ deliveryDate(row) || '尽快' }}
           </template>
         </template>
       </el-table-column>
@@ -105,12 +105,22 @@
           </el-col>
           <el-col :span="12">
             <el-form-item label="交货日期 *" required>
-              <el-date-picker
-                v-model="editForm.delivery_date"
-                type="date"
-                value-format="YYYY-MM-DD"
-                style="width: 100%"
-              />
+              <el-input v-model="editForm.delivery_date" clearable placeholder="选日期，或输入文字如：收到定金后30天">
+                <template #append>
+                  <el-popover v-model:visible="deliveryPickerVisible" placement="bottom-end" :width="330" trigger="click">
+                    <template #reference>
+                      <el-button :icon="Calendar" title="选择日期" />
+                    </template>
+                    <el-date-picker
+                      v-model="deliveryPickerValue"
+                      type="date"
+                      inline
+                      value-format="YYYY-MM-DD"
+                      @change="onDeliveryDatePick"
+                    />
+                  </el-popover>
+                </template>
+              </el-input>
             </el-form-item>
           </el-col>
         </el-row>
@@ -335,7 +345,7 @@
 <script setup>
 import { onMounted, reactive, ref, computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Printer, Download, Close } from '@element-plus/icons-vue'
+import { Printer, Download, Close, Calendar } from '@element-plus/icons-vue'
 import { listOrders, getOrder, updateOrder } from '@/api/orders'
 import { listSamples, getSample, updateSample } from '@/api/samples'
 import { listSuppliers } from '@/api/suppliers'
@@ -714,6 +724,26 @@ function parseDoc(val) {
     try { return JSON.parse(val) || {} } catch { return {} }
   }
   return val
+}
+
+/* ========== 交货日期：任务单自己的字段（production_order.delivery_date） ========== */
+// 支持日期与文字（如"收到定金后30天"）；DATE 字段返回的 ISO 串只取日期部分
+function normalizeDateText(v) {
+  const s = String(v || '')
+  return /^\d{4}-\d{2}-\d{2}T/.test(s) ? s.slice(0, 10) : s
+}
+// 任务单交货日期：子任务单优先取自己的，其次顶层 po，最后回退源单（兼容老数据）
+function deliveryDate(row) {
+  const po = parseDoc(row.production_order)
+  const poDate = row.is_sub ? (row.sub_order?.delivery_date || po.delivery_date) : po.delivery_date
+  return normalizeDateText(poDate) || normalizeDateText(row.delivery_date) || ''
+}
+const deliveryPickerVisible = ref(false)
+const deliveryPickerValue = ref('')
+function onDeliveryDatePick(val) {
+  if (!val) return
+  editForm.value.delivery_date = val
+  deliveryPickerVisible.value = false
 }
 
 /* ========== 列表派生字段 ========== */
@@ -1096,7 +1126,7 @@ function buildPurchaseOrderHtml(order, company, supplier, productMap = {}, subOr
       <div style="padding:4px 0;"><strong>制单人：</strong>${userStore.displayName}</div>
       <div style="padding:4px 0;"><strong>采购单号：</strong>${po.po_number || po.po_no || ''}</div>
       <div style="padding:4px 0;"><strong>下单日期：</strong>${orderDate}</div>
-      <div style="padding:4px 0;"><strong>交货日期：</strong>${(order.delivery_date || '').slice(0, 10) || ''}</div>
+      <div style="padding:4px 0;"><strong>交货日期：</strong>${normalizeDateText(subOrder?.delivery_date || po.delivery_date || order.delivery_date)}</div>
     </div>
 
     <div style="margin-top:10px; border:${BORDER};">
@@ -1237,6 +1267,10 @@ function filterItemsBySubOrder(allItems, allExts, productMap, subOrder, subIndex
     }
   }
   const hasSnapshot = allExts.length > 0 && allExts[0].model !== undefined
+  const extOverrideMap = new Map(
+    allExts.filter(e => e.product_id !== null && e.product_id !== undefined)
+      .map(e => [Number(e.product_id), e])
+  )
   const snapshotImg = (ext) => {
     if (ext.img_url) return ext.img_url
     if (ext.product_id && productMap[ext.product_id]) return productMap[ext.product_id].img_url || ''
@@ -1264,7 +1298,7 @@ function filterItemsBySubOrder(allItems, allExts, productMap, subOrder, subIndex
         }
       })
     : (allItems || []).filter(it => filterFn(it.product_id, null, it.product_supplier_id)).map((it, idx) => {
-        const ext = allExts[idx] || {}
+        const ext = extOverrideMap.get(Number(it.product_id)) || {}
         const prod = resolveProd(it, productMap)
         return {
           idx,
@@ -1389,10 +1423,16 @@ async function openEdit(row) {
     // 关键：缓存必须始终是全量行（覆盖所有子订单），否则切换子订单时其他子订单的行会丢失。
     // 后端默认不写 item_extensions，为空时从 DB 明细派生一份全量快照。
     const hasSnapshot = exts.length > 0 && exts[0] && exts[0].model !== undefined
+    // 重新生成后 exts 可能只包含 detail_spec/remark 覆盖字段，按 product_id 合并到最新源单明细
+    const extOverrideMap = new Map(
+      exts.filter(e => e.product_id !== null && e.product_id !== undefined)
+        .map(e => [Number(e.product_id), e])
+    )
     detailExtsCache.value = hasSnapshot
       ? exts
       : (detail.items || []).map(it => {
           const prod = resolveProd(it, productMap)
+          const ext = extOverrideMap.get(Number(it.product_id)) || {}
           return {
             product_id: it.product_id || null,
             model: it.model || '',
@@ -1401,8 +1441,8 @@ async function openEdit(row) {
             img_url: it.img_url || '',
             pcs_per_ctn: prod ? (prod.pcs_per_ctn ?? '') : (it.pcs_per_ctn || ''),
             product_type: prod ? (prod.product_type || '') : (it.product_type || ''),
-            detail_spec: '',
-            remark: '',
+            detail_spec: ext.detail_spec || '',
+            remark: ext.remark || '',
             _sub_index: null
           }
         })
@@ -1429,13 +1469,18 @@ async function openEdit(row) {
       is_sub: isSub,
       // 子任务单模式：保留 sub_order.supplier_id（不显示选择字段）；大任务单：保留订单原 supplier_id
       supplier_id: subOrder?.supplier_id || detail.supplier_id || null,
-      delivery_date: (detail.delivery_date || '').slice(0, 10),
+      // 交货日期优先取任务单自己的（子任务单 > 顶层），老数据回退源单
+      delivery_date: normalizeDateText(subOrder?.delivery_date || po.delivery_date) || normalizeDateText(detail.delivery_date),
       // 子任务单独立字段：优先从 subOrder 读取（保证两个子合同独立），回退到顶层 po
       ...readSubFields(subOrder, po),
       // 子任务单数组（多供应商拆分时使用）
       sub_orders: subOrders,
       active_sub_index: isSub ? row.sub_index : null
     }
+    // 回显：纯日期同步到日历，文字则保留原文
+    deliveryPickerValue.value = /^\d{4}-\d{2}-\d{2}$/.test(editForm.value.delivery_date)
+      ? editForm.value.delivery_date
+      : ''
     editVisible.value = true
   } catch { /* 拦截器 */ }
 }
@@ -1489,7 +1534,7 @@ function ensureDetailSpecTemplate(row) {
 
 async function onSave() {
   if (!editForm.value.po_number) return ElMessage.warning('请填写采购订货单编号')
-  if (!editForm.value.delivery_date) return ElMessage.warning('请选择交货日期')
+  if (!editForm.value.delivery_date) return ElMessage.warning('请填写交货日期')
   if (!editingItems.value.length) return ElMessage.warning('产品明细至少保留一行')
 
   saving.value = true
@@ -1628,6 +1673,8 @@ async function onSave() {
         Object.assign(subOrders[idx], perSubData, {
           // 子任务单自己的采购合同编号（如 MT26001PO1）
           po_number: editForm.value.po_number || subOrders[idx].po_number || '',
+          // 子任务单自己的交货日期（不写回源单，也不影响其它子任务单）
+          delivery_date: editForm.value.delivery_date,
           // product_ids 保持原样（辅助追踪），真正过滤靠 supplier_id
           product_ids: editedExts.map(e => e.product_id).filter(Boolean)
         })
@@ -1651,11 +1698,12 @@ async function onSave() {
         // 子任务单模式：顶层不写当前子任务单的独立字段（已写入 sub_orders[idx]），保留原顶层值避免覆盖另一个子合同
         // 大任务单模式（单供应商）：独立字段写入顶层
         ...((!isSub || subOrders.length === 0) ? perSubData : readSubFields(origPo, {})),
+        // 交货日期：无子任务单时存顶层；多供应商时各子任务单各自持有，避免互相覆盖
+        ...(subOrders.length === 0 ? { delivery_date: editForm.value.delivery_date } : {}),
         item_extensions
-      },
-      delivery_date: editForm.value.delivery_date
+      }
     })
-    ElMessage.success('采购订货单已保存，交货日期已同步至关联单据')
+    ElMessage.success('采购订货单已保存')
     editVisible.value = false
     loadList()
   } catch { /* 拦截器 */ }
