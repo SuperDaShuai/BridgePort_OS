@@ -394,7 +394,7 @@ router.put(
               detail_spec: ext.detail_spec || '',
               remark: ext.remark || ''
             }));
-          const preservePoKeys = ['product_config_data', 'product_config_types', 'product_config_text', 'plug_photos', 'remark_note', 'packaging_note', 'accessories_ids', 'po_number', 'po_no', 'is_parent', 'supplier_id', 'supplier_name', 'plug_accessory_id', 'tech_req', 'mark_req', 'delivery_date'];
+          const preservePoKeys = ['product_config_data', 'product_config_types', 'product_config_text', 'plug_photos', 'remark_note', 'packaging_note', 'accessories_ids', 'po_number', 'po_no', 'is_parent', 'supplier_id', 'supplier_name', 'plug_accessory_id', 'tech_req', 'mark_req', 'delivery_date', 'shipping_address'];
           for (const k of preservePoKeys) {
             if (oldPo[k] !== undefined && oldPo[k] !== null) docs.production_order[k] = oldPo[k];
           }
@@ -422,7 +422,7 @@ router.put(
             docs.production_order.sub_orders.forEach(newSub => {
               const oldSub = oldPo.sub_orders.find(s => s.supplier_id === newSub.supplier_id);
               if (oldSub) {
-                const subKeys = ['product_config_data', 'product_config_types', 'product_config_text', 'plug_photos', 'remark_note', 'packaging_note', 'accessories_ids', 'tech_req', 'mark_req', 'delivery_date'];
+                const subKeys = ['product_config_data', 'product_config_types', 'product_config_text', 'plug_photos', 'remark_note', 'packaging_note', 'accessories_ids', 'tech_req', 'mark_req', 'delivery_date', 'shipping_address'];
                 for (const k of subKeys) {
                   if (oldSub[k] !== undefined && oldSub[k] !== null) newSub[k] = oldSub[k];
                 }
@@ -573,7 +573,8 @@ function mergeSubFields(po, subOrder) {
     'accessories_ids',
     'packaging_note',
     'plug_photos', 'remark_note',
-    'delivery_date'
+    'delivery_date',
+    'shipping_address'
   ];
   for (const k of perSubKeys) {
     if (subOrder[k] !== undefined && subOrder[k] !== null) {

@@ -50,9 +50,34 @@
           <div>{{ row.trade_terms || '—' }} | {{ row.delivery_date || '—' }}</div>
         </template>
       </el-table-column>
-      <el-table-column label="履约状态" width="110" align="center">
+      <el-table-column label="履约状态" width="120" align="center">
         <template #default="{ row }">
-          <el-tag size="small" :type="statusTag[row.current_node] || 'info'">
+          <el-dropdown
+            v-if="canChangeStatus"
+            trigger="click"
+            @command="(cmd) => onStatusChange(row, cmd)"
+          >
+            <el-tag
+              :type="statusTag[row.current_node] || 'info'"
+              size="small"
+              style="cursor: pointer;"
+            >
+              {{ row.current_node || '待确定' }} ▾
+            </el-tag>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item
+                  v-for="s in STATUSES"
+                  :key="s"
+                  :command="s"
+                  :disabled="s === row.current_node"
+                >
+                  {{ s }}
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+          <el-tag v-else :type="statusTag[row.current_node] || 'info'" size="small">
             {{ row.current_node || '—' }}
           </el-tag>
           <div class="progress-text">{{ row.progress_percent || 0 }}%</div>
@@ -361,11 +386,13 @@ import { listPaymentTerms } from '@/api/paymentTerms'
 import { getCompanySettings } from '@/api/companySettings'
 import { useUserStore } from '@/stores/user'
 
-const STATUSES = ['PI确认', '生产中', '已发货', '已到港', '已签收', '已完成']
-const statusTag = { PI确认: 'info', 生产中: 'warning', 已发货: 'primary', 已到港: 'primary', 已签收: 'success', 已完成: 'success' }
+const STATUSES = ['待确定', '已确定', '已收款', '已下单', '已出货']
+const statusTag = { 待确定: 'info', 已确定: 'warning', 已收款: 'primary', 已下单: 'success', 已出货: 'success' }
 const userStore = useUserStore()
 // 外销订单操作权限：跟单(5)/财务(4)只读，业务员(3)可操作（受归属校验），主管及以上不限
 const canEdit = userStore.permissionLevel <= 3
+// 跟单(等级5)也可更改履约状态（点击标签下拉，与样品管理反馈状态一致）
+const canChangeStatus = userStore.permissionLevel <= 5
 
 const loading = ref(false)
 const saving = ref(false)
@@ -428,6 +455,15 @@ const blankItem = () => ({
 
 const orderTotal = computed(() => (form.value.items || []).reduce((s, it) => s + (Number(it.subtotal_amount) || 0), 0))
 function formatMoney(v) { return Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }
+
+// 点击标签快速切换履约状态（与样品管理反馈状态一致）
+async function onStatusChange(row, status) {
+  try {
+    await updateOrder(row.id, { current_node: status })
+    row.current_node = status
+    ElMessage.success('履约状态已更新为：' + status)
+  } catch { /* 拦截器提示 */ }
+}
 
 /* ========== 辅助函数（移植自参考项目 utils.js） ========== */
 function numberToEnglishWords(num) {

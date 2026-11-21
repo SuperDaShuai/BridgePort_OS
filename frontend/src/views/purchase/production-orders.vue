@@ -124,6 +124,16 @@
             </el-form-item>
           </el-col>
         </el-row>
+        <el-row :gutter="16">
+          <el-col :span="12">
+            <el-form-item label="发货地址">
+              <el-select v-model="editForm.shipping_address" clearable placeholder="请选择发货地址" style="width: 100%">
+                <el-option value="永康总部" label="永康总部" />
+                <el-option value="武义工厂" label="武义工厂" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+        </el-row>
 
         <!-- 分区 1（续）：产品明细扩展字段（支持添加/删除明细行，保存后同步至预览打印与 Excel 下载） -->
         <div class="ext-toolbar">
@@ -444,6 +454,7 @@ function readSubFields(src, fb = {}) {
     plug_photos: Array.isArray(s.plug_photos) ? [...s.plug_photos] : (Array.isArray(f.plug_photos) ? [...f.plug_photos] : []),
     remark_note: s.remark_note ?? f.remark_note ?? '',
     packaging_note: s.packaging_note ?? f.packaging_note ?? '',
+    shipping_address: s.shipping_address ?? f.shipping_address ?? '',
     // accessories_ids[] 存 JSON 数组，前端 UI 用单选，取第一个
     plug_accessory_id: (Array.isArray(s.accessories_ids) && s.accessories_ids.length) ? s.accessories_ids[0]
       : (Array.isArray(f.accessories_ids) && f.accessories_ids.length ? f.accessories_ids[0] : null)
@@ -1127,6 +1138,7 @@ function buildPurchaseOrderHtml(order, company, supplier, productMap = {}, subOr
       <div style="padding:4px 0;"><strong>采购单号：</strong>${po.po_number || po.po_no || ''}</div>
       <div style="padding:4px 0;"><strong>下单日期：</strong>${orderDate}</div>
       <div style="padding:4px 0;"><strong>交货日期：</strong>${normalizeDateText(subOrder?.delivery_date || po.delivery_date || order.delivery_date)}</div>
+      <div style="padding:4px 0;"><strong>发货地址：</strong>${subOrder?.shipping_address || po.shipping_address || ''}</div>
     </div>
 
     <div style="margin-top:10px; border:${BORDER};">
@@ -1662,6 +1674,7 @@ async function onSave() {
       plug_photos: (editForm.value.plug_photos || []).filter((p) => typeof p === 'string' && p.startsWith('data:image')),
       remark_note: editForm.value.remark_note,
       packaging_note: editForm.value.packaging_note || '',
+      shipping_address: editForm.value.shipping_address || '',
       // 单选插头 → 存 JSON 数组（后端 Excel 渲染按 accessories_ids[] 处理）
       accessories_ids: editForm.value.plug_accessory_id ? [editForm.value.plug_accessory_id] : []
     }
