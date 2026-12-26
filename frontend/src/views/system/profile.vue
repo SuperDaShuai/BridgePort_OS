@@ -93,7 +93,8 @@ const levelMap = {
   2: { label: '业务主管', type: 'warning' },
   3: { label: '业务员', type: 'primary' },
   4: { label: '财务跟单', type: 'success' },
-  5: { label: '财务/跟单', type: 'info' }
+  5: { label: '财务/跟单', type: 'info' },
+  6: { label: '单证员', type: 'info' }
 }
 
 const loading = ref(false)

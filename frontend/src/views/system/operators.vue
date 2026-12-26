@@ -127,7 +127,8 @@
                 v-model="form.password"
                 type="password"
                 show-password
-                :placeholder="form.id ? '留空则不修改密码' : '初始密码'"
+                :disabled="isOtherAdmin"
+                :placeholder="isOtherAdmin ? '不可重置其他超级管理员密码' : (form.id ? '留空则不修改密码' : '初始密码')"
               />
             </el-form-item>
           </el-col>
@@ -164,7 +165,7 @@
       width="860px"
     >
       <el-alert
-        title="员工在个人中心修改密码 / 登录账号即时生效，此处可查看全部修改记录"
+        title="员工在个人中心修改密码 / 登录账号即时生效；超级管理员在员工管理中重置密码同样在此留痕"
         type="info"
         :closable="false"
         show-icon
@@ -235,7 +236,8 @@ const levelMap = {
   2: { label: '业务主管', type: 'warning' },
   3: { label: '业务员', type: 'primary' },
   4: { label: '财务', type: 'info' },
-  5: { label: '跟单', type: 'success' }
+  5: { label: '跟单', type: 'success' },
+  6: { label: '单证员', type: 'info' }
 }
 
 const loading = ref(false)
@@ -247,13 +249,21 @@ const query = reactive({ q: '', page: 1, pageSize: 20 })
 const dialogVisible = ref(false)
 const formRef = ref()
 const form = ref({})
-// 新增时初始密码必填，编辑时留空不改
+// 编辑对象是「其他超级管理员」时，禁止重置其密码（与后端保护保持一致）
+const isOtherAdmin = computed(() => {
+  const id = form.value.id
+  return !!id && Number(form.value.permission_level) === 1 && id !== userStore.profile?.id
+})
+// 新增时初始密码必填，编辑时留空不改；填写则需不少于 6 位
+const validatePassword = (_rule, value, callback) => {
+  if (!form.value.id && !value) return callback(new Error('请输入初始密码'))
+  if (value && String(value).length < 6) return callback(new Error('密码长度不能少于 6 位'))
+  callback()
+}
 const formRules = computed(() => ({
   username: [{ required: true, message: '请输入登录账号', trigger: 'blur' }],
   permission_level: [{ required: true, message: '请选择权限等级', trigger: 'change' }],
-  password: form.value.id
-    ? []
-    : [{ required: true, message: '请输入初始密码', trigger: 'blur' }]
+  password: [{ validator: validatePassword, trigger: 'blur' }]
 }))
 
 const blankForm = () => ({

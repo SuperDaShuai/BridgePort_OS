@@ -119,6 +119,7 @@ router.post(
     const data = pickFields(req.body, ALLOWED);
     if (!data.username) return res.fail('登录账号为必填', 400);
     if (!req.body.password) return res.fail('初始密码为必填', 400);
+    if (String(req.body.password).length < 6) return res.fail('密码长度不能少于 6 位', 400);
     data.password_hash = await bcrypt.hash(req.body.password, 10);
 
     const [r] = await pool.query('INSERT INTO operators SET ?', data);
@@ -126,17 +127,41 @@ router.post(
   })
 );
 
-// 更新（密码留空则不修改）
+// 更新（密码留空则不修改；管理员重置密码需校验长度并留痕）
 router.put(
   '/:id',
   asyncHandler(async (req, res) => {
+    const [[target]] = await pool.query(
+      'SELECT id, username, display_name, permission_level FROM operators WHERE id = ?',
+      [req.params.id]
+    );
+    if (!target) return res.fail('员工不存在', 404);
+
+    // 保护：不可由他人重置超级管理员的密码（避免超管互相顶号）
+    if (target.permission_level === 1 && target.id !== req.operator.id) {
+      return res.fail('超级管理员密码不可由他人重置，请本人通过个人中心修改', 403);
+    }
+
     const data = pickFields(req.body, ALLOWED);
-    if (req.body.password) data.password_hash = await bcrypt.hash(req.body.password, 10);
+    const newPassword = String(req.body.password || '');
+    if (newPassword) {
+      if (newPassword.length < 6) return res.fail('密码长度不能少于 6 位', 400);
+      data.password_hash = await bcrypt.hash(newPassword, 10);
+    }
     if (Object.keys(data).length === 0) return res.fail('无可更新字段', 400);
 
     const [r] = await pool.query('UPDATE operators SET ? WHERE id = ?', [data, req.params.id]);
     if (r.affectedRows === 0) return res.fail('员工不存在', 404);
-    res.success({ id: Number(req.params.id) }, '更新成功');
+
+    // 管理员重置密码留痕（操作人=当前登录超管，可在「账户修改记录」查看）
+    if (newPassword) {
+      await pool.query(
+        `INSERT INTO password_change_requests (operator_id, action, detail, status, handled_by, handled_at)
+         VALUES (?, '管理员重置密码', ?, '已通过', ?, NOW())`,
+        [target.id, `由 ${req.operator.display_name || req.operator.username} 重置`, req.operator.id]
+      );
+    }
+    res.success({ id: target.id }, '更新成功');
   })
 );
 

@@ -15,7 +15,7 @@
         <el-icon><Odometer /></el-icon>
         <span>控制中心 Dashboard</span>
       </el-menu-item>
-      <el-menu-item index="/workbench">
+      <el-menu-item v-if="userStore.canSee([1, 2, 3, 5])" index="/workbench">
         <el-icon><Monitor /></el-icon>
         <span>订单工作台 (进度追踪)</span>
       </el-menu-item>
@@ -36,13 +36,13 @@
           <el-icon><Document /></el-icon>
           <span>履约和业务单据</span>
         </template>
-        <el-menu-item index="/samples">样品管理 (Samples)</el-menu-item>
+        <el-menu-item v-if="!userStore.isDocClerk" index="/samples">样品管理 (Samples)</el-menu-item>
         <el-menu-item index="/orders">外销订单 (Proforma Invoice)</el-menu-item>
         <el-menu-item v-if="userStore.canSee([1, 2, 4, 5])" index="/purchase/contracts">购销合同</el-menu-item>
         <el-menu-item v-if="userStore.canSee([1, 2, 3, 5])" index="/purchase/production-orders">生产任务单 (PO)</el-menu-item>
-        <el-menu-item v-if="userStore.canSee([1, 2, 5])" index="/shipping">订舱委托书 (Shipping Order)</el-menu-item>
-        <el-menu-item v-if="userStore.canSee([1, 2, 5])" index="/customs/customs-declaration">出口报关单要素</el-menu-item>
-        <el-menu-item index="/customs/clearance-docs">目的港清关资料</el-menu-item>
+        <el-menu-item v-if="userStore.canSee([1, 2, 5, 6])" index="/shipping">订舱委托书 (Shipping Order)</el-menu-item>
+        <el-menu-item v-if="userStore.canSee([1, 2, 5, 6])" index="/customs/customs-declaration">出口报关单要素</el-menu-item>
+        <el-menu-item v-if="userStore.canSee([1, 2, 3, 5])" index="/customs/clearance-docs">目的港清关资料</el-menu-item>
       </el-sub-menu>
 
       <!-- 质量检验（业务员/跟单不可见） -->
@@ -73,8 +73,8 @@
         <el-menu-item index="/analytics">BI 多维数据分析</el-menu-item>
       </el-sub-menu>
 
-      <!-- 基础母库（跟单不可见） -->
-      <el-sub-menu v-if="userStore.canSee([1, 2, 3])" index="g-master">
+      <!-- 基础母库（跟单不可见；单证员仅 HS编码库 可查看） -->
+      <el-sub-menu v-if="userStore.canSee([1, 2, 3, 6])" index="g-master">
         <template #title>
           <el-icon><Grid /></el-icon>
           <span>基础母库</span>
@@ -82,7 +82,7 @@
         <el-menu-item v-if="userStore.canSee([1, 2, 3])" index="/master/clients">客户管理</el-menu-item>
         <el-menu-item v-if="userStore.canSee([1, 2, 3])" index="/master/products">产品数据库</el-menu-item>
         <el-menu-item v-if="userStore.canSee([1, 2])" index="/master/product-configs">产品配置管理</el-menu-item>
-        <el-menu-item v-if="userStore.canSee([1, 2, 3])" index="/master/hs-codes">HS编码库</el-menu-item>
+        <el-menu-item v-if="userStore.canSee([1, 2, 3, 6])" index="/master/hs-codes">HS编码库</el-menu-item>
         <el-menu-item v-if="userStore.canSee([1, 2])" index="/master/accessories">配件管理</el-menu-item>
         <el-menu-item v-if="userStore.canSee([1, 2, 4])" index="/master/suppliers">供应商管理</el-menu-item>
 

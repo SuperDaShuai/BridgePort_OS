@@ -63,7 +63,7 @@ async function onLogin() {
   try {
     await userStore.login(form.username, form.password)
     ElMessage.success('登录成功')
-    router.push('/dashboard')
+    router.push(userStore.homePath)
   } catch {
     /* 拦截器已提示 */
   } finally {

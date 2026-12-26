@@ -53,7 +53,7 @@ const routes = [
         path: 'orders',
         name: 'Orders',
         component: () => import('@/views/orders/index.vue'),
-        meta: { title: '外销订单 (Proforma Invoice)', permission: [1, 2, 3, 5] }
+        meta: { title: '外销订单 (Proforma Invoice)', permission: [1, 2, 3, 5, 6] }
       },
       // ── 供应链采购 ──
       {
@@ -73,7 +73,7 @@ const routes = [
         path: 'shipping',
         name: 'Shipping',
         component: () => import('@/views/shipping/index.vue'),
-        meta: { title: '订舱委托书 (Shipping Order)', permission: [1, 2, 5] }
+        meta: { title: '订舱委托书 (Shipping Order)', permission: [1, 2, 5, 6] }
       },
       {
         path: 'qc',
@@ -92,7 +92,7 @@ const routes = [
         path: 'customs/customs-declaration',
         name: 'CustomsDeclaration',
         component: () => import('@/views/customs/customs-declaration.vue'),
-        meta: { title: '出口报关单要素', permission: [1, 2, 5] }
+        meta: { title: '出口报关单要素', permission: [1, 2, 5, 6] }
       },
       {
         path: 'customs/clearance-docs',
@@ -136,7 +136,7 @@ const routes = [
         path: 'master/hs-codes',
         name: 'MasterHsCodes',
         component: () => import('@/views/master/hs-codes.vue'),
-        meta: { title: 'HS编码库', permission: [1, 2, 3] }
+        meta: { title: 'HS编码库', permission: [1, 2, 3, 6] }
       },
       {
         path: 'master/accessories',
@@ -179,13 +179,15 @@ const router = createRouter({
   routes
 })
 
-// 全局路由守卫：未登录跳登录页；权限不足跳回有权限的首页（管理员/主管→控制中心，业务员/财务跟单→工作台）
+// 全局路由守卫：未登录跳登录页；权限不足跳到该等级有权限的首页
 router.beforeEach((to) => {
   const userStore = useUserStore()
   if (to.path !== '/login' && !userStore.isLoggedIn) return '/login'
-  if (to.path === '/login' && userStore.isLoggedIn) return '/dashboard'
+  if (to.path === '/login' && userStore.isLoggedIn) return userStore.homePath
   if (to.meta.permission !== undefined && !userStore.canSee(to.meta.permission)) {
-    return userStore.canSee(2) ? '/dashboard' : '/workbench'
+    const home = userStore.homePath
+    // 目标就是该等级的首页仍无权限（配置不一致时）则退到个人中心，避免重定向死循环导致白屏
+    return to.path === home ? '/profile' : home
   }
   return true
 })

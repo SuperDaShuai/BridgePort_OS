@@ -1388,6 +1388,27 @@ const migrations = [
       const sql = fs.readFileSync(sqlPath, 'utf8');
       await runSQL(conn, sql);
     }
+  },
+
+  // 060 权限等级注释补充 5=跟单、6=单证员（新增「单证权限」）
+  {
+    id: 60,
+    name: 'operators_permission_level_comment',
+    desc: 'operators.permission_level 列注释更新，补全 5=跟单、6=单证员；仅改注释，不改类型',
+    async check(conn) {
+      const [rows] = await conn.query(
+        `SELECT COLUMN_COMMENT AS c FROM information_schema.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'operators' AND COLUMN_NAME = 'permission_level'`
+      );
+      return rows.length > 0 && String(rows[0].c || '').includes('单证员');
+    },
+    async up(conn) {
+      const fs = require('fs');
+      const path = require('path');
+      const sqlPath = path.join(__dirname, 'migrations', '060_operators_permission_level_comment.sql');
+      const sql = fs.readFileSync(sqlPath, 'utf8');
+      await runSQL(conn, sql);
+    }
   }
 ];
 

@@ -127,7 +127,7 @@
           <el-form-item label="签约日期" prop="signing_date">
             <el-date-picker v-model="form.signing_date" type="date" value-format="YYYY-MM-DD" style="width: 100%" />
           </el-form-item>
-          <el-form-item label="交货日期">
+          <el-form-item label="交货日期" class="span-2">
             <el-input v-model="form.delivery_date" clearable placeholder="选日期，或输入文字如：收到定金后30天">
               <template #append>
                 <el-popover v-model:visible="deliveryPickerVisible" placement="bottom-end" :width="330" trigger="click">
@@ -145,6 +145,8 @@
               </template>
             </el-input>
           </el-form-item>
+        </div>
+        <div class="form-grid-4">
           <el-form-item label="签约客户" prop="client_id">
             <el-select v-model="form.client_id" filterable placeholder="选择客户" style="width: 100%" @change="onClientChange">
               <el-option v-for="c in clientOptions" :key="c.id" :label="c.name_en" :value="c.id">
@@ -153,8 +155,6 @@
               </el-option>
             </el-select>
           </el-form-item>
-        </div>
-        <div class="form-grid-4">
           <el-form-item label="采购供应商">
             <el-select v-model="form.supplier_id" filterable clearable placeholder="选择供应商" style="width: 100%">
               <el-option v-for="s in supplierOptions" :key="s.id" :label="s.name" :value="s.id" />
@@ -1076,6 +1076,8 @@ onMounted(() => { loadList(); loadOptions() })
 .form-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 16px; }
 .form-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 16px; }
 .form-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0 16px; }
+/* 需要更宽输入框的字段占两列 */
+.form-grid-4 > .span-2 { grid-column: span 2; }
 .divider-title { display: flex; justify-content: space-between; align-items: center; width: 100%; font-size: 14px; font-weight: 600; padding-right: 10px; }
 .items-table { font-size: 12px; }
 .items-table .el-table__cell { padding: 4px 6px; }

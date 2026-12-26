@@ -628,6 +628,10 @@ router.get(
 router.post(
   '/',
   asyncHandler(async (req, res) => {
+    // 单证员(6)：外销订单只读，不可新建
+    if (Number(req.operator?.permission_level) === 6) {
+      return res.fail('单证员无权新建外销订单', 403);
+    }
     const data = pickFields(req.body, ALLOWED);
 
     // date 字段空字符串 → null
@@ -761,12 +765,20 @@ router.put(
 
     // 权限剥离：
     // - 业务员(3)：不可编辑任何单据数据（5 个单据字段全部剥离）
+    // - 单证员(6)：外销订单主表只读，仅可维护订舱/报关/装箱等单证数据
     // - 跟单(5)：可编辑 PO/合同 + 报关物流（负责生产跟单和订舱报关）
     // - 主管(2)/管理员(1)：全部字段可编辑
     const lvl = Number(req.operator?.permission_level);
     if (lvl === 3) {
       for (const f of ['purchase_contract', 'production_order', 'booking_data', 'customs_data', 'decl_data', 'packing_data']) {
         delete data[f];
+      }
+    }
+    if (lvl === 6) {
+      if (hasItems) return res.fail('单证员无权修改订单明细', 403);
+      const DOC_FIELDS = ['booking_data', 'customs_data', 'decl_data', 'packing_data'];
+      for (const k of Object.keys(data)) {
+        if (!DOC_FIELDS.includes(k)) delete data[k];
       }
     }
 
@@ -989,6 +1001,10 @@ router.put(
 router.delete(
   '/:id',
   asyncHandler(async (req, res) => {
+    // 单证员(6)：外销订单只读，不可删除
+    if (Number(req.operator?.permission_level) === 6) {
+      return res.fail('单证员无权删除外销订单', 403);
+    }
     const orderId = Number(req.params.id);
     const conn = await pool.getConnection();
     try {

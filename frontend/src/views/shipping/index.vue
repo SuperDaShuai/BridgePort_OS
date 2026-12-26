@@ -201,7 +201,7 @@ import { useUserStore } from '@/stores/user'
 
 // 托书维护权限：业务员（等级3）仅可下载打印，编辑由主管及以上操作
 const userStore = useUserStore()
-const canMaintain = userStore.permissionLevel <= 5
+const canMaintain = userStore.permissionLevel <= 5 || userStore.isDocClerk
 
 const loading = ref(false)
 const saving = ref(false)
