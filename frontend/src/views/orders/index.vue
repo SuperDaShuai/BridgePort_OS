@@ -58,9 +58,8 @@
             @command="(cmd) => onStatusChange(row, cmd)"
           >
             <el-tag
-              :type="statusTag[row.current_node] || 'info'"
+              :style="[statusStyleOf(row.current_node), { cursor: 'pointer' }]"
               size="small"
-              style="cursor: pointer;"
             >
               {{ row.current_node || '待确定' }} ▾
             </el-tag>
@@ -77,10 +76,9 @@
               </el-dropdown-menu>
             </template>
           </el-dropdown>
-          <el-tag v-else :type="statusTag[row.current_node] || 'info'" size="small">
+          <el-tag v-else :style="statusStyleOf(row.current_node)" size="small">
             {{ row.current_node || '—' }}
           </el-tag>
-          <div class="progress-text">{{ row.progress_percent || 0 }}%</div>
         </template>
       </el-table-column>
       <el-table-column label="负责人" width="90" align="center">
@@ -386,8 +384,19 @@ import { listPaymentTerms } from '@/api/paymentTerms'
 import { getCompanySettings } from '@/api/companySettings'
 import { useUserStore } from '@/stores/user'
 
-const STATUSES = ['待确定', '已确定', '已收款', '已下单', '已出货']
-const statusTag = { 待确定: 'info', 已确定: 'warning', 已收款: 'primary', 已下单: 'success', 已出货: 'success' }
+// 6 个履约状态各配一套独立浅底深字标签样式（色相互不重复）；进度百分比(progress_percent)暂时隐藏
+const STATUSES = ['待确定', '已确定', '已收款', '已下单', '已出货', '已取消']
+const statusStyle = {
+  待确定: { color: '#606266', backgroundColor: '#f4f4f5', borderColor: '#e9e9eb' }, // 灰
+  已确定: { color: '#b88230', backgroundColor: '#fdf6ec', borderColor: '#faecd8' }, // 浅橙
+  已收款: { color: '#409eff', backgroundColor: '#ecf5ff', borderColor: '#d9ecff' }, // 浅蓝
+  已下单: { color: '#529b2e', backgroundColor: '#f0f9eb', borderColor: '#e1f3d8' }, // 浅绿
+  已出货: { color: '#1d8a5f', backgroundColor: '#e6f7f0', borderColor: '#bfe9d8' }, // 翠绿
+  已取消: { color: '#d4504a', backgroundColor: '#fdeceb', borderColor: '#f8d2cf' }  // 浅红
+}
+function statusStyleOf(status) {
+  return statusStyle[status] || { color: '#606266', backgroundColor: '#f4f4f5', borderColor: '#e9e9eb' }
+}
 const userStore = useUserStore()
 // 外销订单操作权限：跟单(5)/财务(4)只读，业务员(3)可操作（受归属校验），主管及以上不限
 const canEdit = userStore.permissionLevel <= 3

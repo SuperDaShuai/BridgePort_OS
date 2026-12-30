@@ -54,9 +54,8 @@
             @command="(cmd) => onStatusChange(row, cmd)"
           >
             <el-tag
-              :type="feedbackTag[row.feedback_status] || 'info'"
+              :style="[tagStyleOf(row.feedback_status), { cursor: 'pointer' }]"
               size="small"
-              style="cursor: pointer;"
             >
               {{ row.feedback_status }} ▾
             </el-tag>
@@ -73,7 +72,7 @@
               </el-dropdown-menu>
             </template>
           </el-dropdown>
-          <el-tag v-else-if="row.feedback_status" :type="feedbackTag[row.feedback_status] || 'info'" size="small">
+          <el-tag v-else-if="row.feedback_status" :style="tagStyleOf(row.feedback_status)" size="small">
             {{ row.feedback_status }}
           </el-tag>
         </template>
@@ -345,9 +344,21 @@ const canEdit = userStore.permissionLevel <= 3
 // 跟单(等级5)也可以更改反馈状态（点击标签下拉）
 const canChangeStatus = userStore.permissionLevel <= 5
 
-const FEEDBACK_STATUSES = ['准备中', '待下单', '已下单', '已寄出', '客户已签收', '确认合格', '需重新打样', '已取消']
-const feedbackTag = {
-  准备中: 'info', 待下单: 'warning', 已下单: 'success', 已寄出: 'primary', 客户已签收: 'warning', 确认合格: 'success', 需重新打样: 'danger', 已取消: 'info'
+// 9 个反馈状态各配一套独立浅底深字标签样式（色相互不重复）
+const FEEDBACK_STATUSES = ['准备中', '待下单', '已下单', '已寄出', '样品(出差)', '客户已签收', '确认合格', '需重新打样', '已取消']
+const feedbackStyle = {
+  准备中:     { color: '#606266', backgroundColor: '#f4f4f5', borderColor: '#e9e9eb' }, // 灰
+  待下单:     { color: '#b88230', backgroundColor: '#fdf6ec', borderColor: '#faecd8' }, // 浅橙
+  已下单:     { color: '#529b2e', backgroundColor: '#f0f9eb', borderColor: '#e1f3d8' }, // 浅绿
+  已寄出:     { color: '#409eff', backgroundColor: '#ecf5ff', borderColor: '#d9ecff' }, // 浅蓝
+  '样品(出差)': { color: '#6a5acd', backgroundColor: '#f0edff', borderColor: '#dcd6ff' }, // 浅紫
+  客户已签收: { color: '#c0772e', backgroundColor: '#fef5e7', borderColor: '#fbe3c1' }, // 浅琥珀
+  确认合格:   { color: '#1d8a5f', backgroundColor: '#e6f7f0', borderColor: '#bfe9d8' }, // 翠绿
+  需重新打样: { color: '#d4504a', backgroundColor: '#fdeceb', borderColor: '#f8d2cf' }, // 浅红
+  已取消:     { color: '#909399', backgroundColor: '#ebeef5', borderColor: '#dcdfe6' }  // 中性灰
+}
+function tagStyleOf(status) {
+  return feedbackStyle[status] || { color: '#606266', backgroundColor: '#f4f4f5', borderColor: '#e9e9eb' }
 }
 
 const loading = ref(false)
